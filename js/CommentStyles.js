@@ -1,27 +1,81 @@
 
 class CommentStyles {
+
   getAppContainerStyles() {
-    return `
-            .comments-app-container {
-                max-width: 800px;
-                margin: 40px auto;
-                padding: 20px 30px;
-                background-color: var(--bg-secondary);
-                border: 1px solid var(--border-color);
-                border-radius: 8px;
-            }
+      return `
+        .comments-app-container {
+          max-width: 800px;
+          margin: 40px auto;
+          padding: 20px 30px;
+          background-color: var(--bg-secondary);
+          border: 1px solid var(--border-color);
+          border-radius: 8px;
+        }
 
-            .app-title {
-                font-size: 24px;
-                color: var(--text-primary);
-                border-bottom: 1px solid var(--border-color);
-                padding-bottom: 15px;
-                margin-bottom: 15px;
-                font-weight: 500;
-            }
-        `;
-  }
+        .comments-app-container.comments-inline-mode {
+          max-width: 100%;
+          margin: 0;
+          padding: 10px 14px 14px;
+          background-color: rgba(9, 14, 25, 0.94);
+          border: 1px solid rgba(0, 242, 254, 0.25);
+          border-radius: 10px;
+          box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+        }
 
+        .comments-inline-mode .comment-toolbar {
+          background-color: rgba(15, 23, 42, 0.85);
+          border-color: rgba(255, 255, 255, 0.08);
+          padding: 5px 10px;
+          font-size: 12px;
+        }
+
+        .comments-inline-mode .top-level-post-container {
+          margin-bottom: 10px;
+          margin-top: 8px;
+        }
+
+        .comments-inline-mode .post-comment-button {
+          padding: 7px 12px;
+          font-size: 13px;
+          background-color: rgba(15, 23, 42, 0.75);
+          border-color: rgba(0, 242, 254, 0.3);
+          color: #94a3b8;
+        }
+
+        .comments-inline-mode .comment-post-box {
+          background-color: #070a13;
+          border-color: rgba(0, 242, 254, 0.35);
+          padding: 10px 12px;
+        }
+
+        .comments-inline-mode .comment-input {
+          background-color: #0b111e;
+          color: #f8fafc;
+          border-color: #1e293b;
+          min-height: 62px;
+          font-size: 13.5px;
+        }
+
+        .comments-inline-mode .comment-content-wrapper {
+          background-color: rgba(15, 23, 42, 0.78);
+          border: 1px solid rgba(255, 255, 255, 0.06);
+        }
+
+        .comments-inline-mode .comment-node.is-own-comment > .comment-content-wrapper {
+          background-color: rgba(2, 132, 199, 0.14);
+          border-color: rgba(0, 242, 254, 0.25);
+        }
+
+        .app-title {
+          font-size: 24px;
+          color: var(--text-primary);
+          border-bottom: 1px solid var(--border-color);
+          padding-bottom: 15px;
+          margin-bottom: 15px;
+          font-weight: 500;
+        }
+      `;
+    }
   getCommentThreadStyles() {
     return `
             .comment-thread {

@@ -35,10 +35,8 @@ class ServerAPI {
       const supabaseUrl = this.baseUrl || (typeof localStorage !== 'undefined' ? localStorage.getItem('comments_supabase_url') : '');
       const supabaseKey = typeof localStorage !== 'undefined' ? localStorage.getItem('comments_supabase_key') : '';
 
-      // If cloud credentials are not supplied, run seamlessly via MockServerAPI
       if (!supabaseUrl || !supabaseKey) {
-        const mock = new MockServerAPI();
-        return await mock.getThreadData(threadId);
+        return await MockServerAPI.getSharedInstance().getThreadData(threadId);
       }
 
       try {
@@ -55,7 +53,6 @@ class ServerAPI {
         if (!res.ok) throw new Error(`HTTP ${res.status}: ${res.statusText}`);
         const rawRows = await res.json();
 
-        // Transform relational rows into tree format
         const usersMap = new Map();
         const nodesMap = new Map();
         const roots = [];
@@ -97,9 +94,8 @@ class ServerAPI {
           comments: roots
         };
       } catch (err) {
-        console.warn('[ServerAPI] Supabase cloud fetch notice, falling back to mock:', err.message);
-        const mock = new MockServerAPI();
-        return await mock.getThreadData(threadId);
+        console.warn('[ServerAPI] Supabase cloud fetch notice, falling back to local store:', err.message);
+        return await MockServerAPI.getSharedInstance().getThreadData(threadId);
       }
     }
   async getOrCreateUser(displayName) {
@@ -128,13 +124,12 @@ class ServerAPI {
     };
   }
 
-  async postComment({ parentId, userId, text, threadId = 'main' }) {
+  async postComment({ parentId, userId, text, threadId = 'main', meta = null }) {
       const supabaseUrl = this.baseUrl || (typeof localStorage !== 'undefined' ? localStorage.getItem('comments_supabase_url') : '');
       const supabaseKey = typeof localStorage !== 'undefined' ? localStorage.getItem('comments_supabase_key') : '';
 
       if (!supabaseUrl || !supabaseKey) {
-        const mock = new MockServerAPI();
-        return await mock.postComment({ parentId, userId, text, threadId });
+        return await MockServerAPI.getSharedInstance().postComment({ parentId, userId, text, threadId, meta });
       }
 
       try {
@@ -172,9 +167,8 @@ class ServerAPI {
           }
         };
       } catch (err) {
-        console.warn('[ServerAPI] Supabase post failed, using mock fallback:', err.message);
-        const mock = new MockServerAPI();
-        return await mock.postComment({ parentId, userId, text, threadId });
+        console.warn('[ServerAPI] Supabase post failed, using local fallback:', err.message);
+        return await MockServerAPI.getSharedInstance().postComment({ parentId, userId, text, threadId, meta });
       }
     }
   async getCurrentUser() {
@@ -214,9 +208,22 @@ class ServerAPI {
   }
 
   async deleteComment(commentId, userId, threadId = 'main') {
-    return { success: true };
-  }
-
+      const supabaseUrl = this.baseUrl || (typeof localStorage !== 'undefined' ? localStorage.getItem('comments_supabase_url') : '');
+      const supabaseKey = typeof localStorage !== 'undefined' ? localStorage.getItem('comments_supabase_key') : '';
+      if (!supabaseUrl || !supabaseKey) {
+        return await MockServerAPI.getSharedInstance().deleteComment(commentId, userId, threadId);
+      }
+      try {
+        const res = await fetch(`${supabaseUrl}/rest/v1/comments?id=eq.${encodeURIComponent(commentId)}`, {
+          method: 'DELETE',
+          headers: { 'apikey': supabaseKey, 'Authorization': `Bearer ${supabaseKey}` }
+        });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        return { success: true };
+      } catch (err) {
+        return await MockServerAPI.getSharedInstance().deleteComment(commentId, userId, threadId);
+      }
+    }
   async submitRating(payload) {
     return { success: true };
   }
@@ -224,6 +231,25 @@ class ServerAPI {
   async setPassword(email, password) {
     return { success: true };
   }
+
+  async editComment(commentId, userId, newText, threadId = 'main') {
+      const supabaseUrl = this.baseUrl || (typeof localStorage !== 'undefined' ? localStorage.getItem('comments_supabase_url') : '');
+      const supabaseKey = typeof localStorage !== 'undefined' ? localStorage.getItem('comments_supabase_key') : '';
+      if (!supabaseUrl || !supabaseKey) {
+        return await MockServerAPI.getSharedInstance().editComment(commentId, userId, newText, threadId);
+      }
+      try {
+        const res = await fetch(`${supabaseUrl}/rest/v1/comments?id=eq.${encodeURIComponent(commentId)}`, {
+          method: 'PATCH',
+          headers: { 'apikey': supabaseKey, 'Authorization': `Bearer ${supabaseKey}`, 'Content-Type': 'application/json' },
+          body: JSON.stringify({ body: newText })
+        });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        return { success: true };
+      } catch (err) {
+        return await MockServerAPI.getSharedInstance().editComment(commentId, userId, newText, threadId);
+      }
+    }
 }
 
 globalThis.ServerAPI = ServerAPI;

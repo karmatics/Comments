@@ -25,87 +25,110 @@ class Comments {
   }
 
   async run(env) {
-      if (!env || !env.container) {
-        throw new Error('[Comments] run() requires an environment with a valid container.');
-      }
+        if (!env || !env.container) {
+          throw new Error('[Comments] run() requires an environment with a valid container.');
+        }
 
-      if (this.rootElement) {
-        this.destroy();
-      }
+        if (this.rootElement) {
+          this.destroy();
+        }
 
-      this.env = env;
-      this.rootElement = env.container;
-      this.rootElement.innerHTML = '';
-      this.rootElement.style.overflowY = 'auto';
-      this.rootElement.style.minHeight = '100vh';
-      this.rootElement.style.boxSizing = 'border-box';
-      this.rootElement.style.transition = 'margin-left 0.25s cubic-bezier(0.2, 0.0, 0.2, 1), width 0.25s cubic-bezier(0.2, 0.0, 0.2, 1)';
+        if (typeof DomBasics !== 'undefined' && typeof DomBasics.run === 'function') {
+          DomBasics.run();
+        }
 
-      // Sync Community profiles
-      if (typeof CommunityOracle !== 'undefined' && typeof CommunityOracle.loadProfiles === 'function') {
-        CommunityOracle.loadProfiles();
-      }
+        if (!globalThis.CommentsItemNotes && globalThis.CadPlanItemNotes) {
+          globalThis.CommentsItemNotes = globalThis.CadPlanItemNotes;
+        }
 
-      const pages = [
-        { id: 'overview', title: '0. Architecture & Modern Horizon', docClass: () => globalThis.CommentsOverviewContent },
-        { id: 'styling', title: '1. Styling, Theming & Micro-Threads', docClass: () => globalThis.CommentsStylingContent },
-        { id: 'identity', title: '2. Identity: Anonymous-First & Discriminators', docClass: () => globalThis.CommentsAuthIdentityContent },
-        { id: 'threading', title: '3. Trees, Prominence & Weighted Reputation', docClass: () => globalThis.CommentsThreadingContent },
-        { id: 'api_contract', title: '4. Supabase & Serverless API Contract', docClass: () => globalThis.CommentsApiContractContent },
-        { id: 'dom_anchoring', title: '5. Universal DOM Anchoring & Aardvark', docClass: () => globalThis.CommentsDomAnchorContent },
-        { id: 'ai_moderation', title: '6. AI Moderation & Prominence Spectrum', docClass: () => globalThis.CommentsAiModerationContent },
-        { id: 'federation', title: '7. Federation, Shared Reputation & Scale', docClass: () => globalThis.CommentsFederationContent },
-        { id: 'deployment_kit', title: '8. Drop-In Deployment Kit & Prompt Generator', docClass: () => globalThis.CommentsDeploymentKitContent }
-      ];
+        this.env = env;
+        this.rootElement = env.container;
+        this.rootElement.innerHTML = '';
+        this.rootElement.style.overflowY = 'auto';
+        this.rootElement.style.minHeight = '100vh';
+        this.rootElement.style.boxSizing = 'border-box';
+        this.rootElement.style.transition = 'margin-left 0.25s cubic-bezier(0.2, 0.0, 0.2, 1), width 0.25s cubic-bezier(0.2, 0.0, 0.2, 1)';
 
-      if (typeof DocumentReader !== 'undefined') {
-        this.reader = new DocumentReader({
-          container: this.rootElement,
-          brandTitle: 'Comments System & Community Oracle',
-          brandIcon: '💬',
-          dossierId: 'Comments',
-          pages: pages
-        });
-        await this.reader.init();
+        if (typeof CommunityOracle !== 'undefined' && typeof CommunityOracle.loadProfiles === 'function') {
+          CommunityOracle.loadProfiles();
+        }
 
-        if (typeof SidePanel !== 'undefined') {
-          this.sidePanel = new SidePanel('left', 340, null);
-          this._buildSidePanelNavigation(pages);
+        const pages = [
+          { id: 'overview', title: '0. Architecture & Modern Horizon', docClass: () => globalThis.CommentsOverviewContent },
+          { id: 'styling', title: '1. Styling, Theming & Micro-Threads', docClass: () => globalThis.CommentsStylingContent },
+          { id: 'identity', title: '2. Identity: Anonymous-First & Discriminators', docClass: () => globalThis.CommentsAuthIdentityContent },
+          { id: 'threading', title: '3. Trees, Prominence & Weighted Reputation', docClass: () => globalThis.CommentsThreadingContent },
+          { id: 'api_contract', title: '4. Supabase & Serverless API Contract', docClass: () => globalThis.CommentsApiContractContent },
+          { id: 'dom_anchoring', title: '5. Universal DOM Anchoring & Aardvark', docClass: () => globalThis.CommentsDomAnchorContent },
+          { id: 'ai_moderation', title: '6. AI Moderation & Prominence Spectrum', docClass: () => globalThis.CommentsAiModerationContent },
+          { id: 'federation', title: '7. Federation, Shared Reputation & Scale', docClass: () => globalThis.CommentsFederationContent },
+          { id: 'deployment_kit', title: '8. Drop-In Deployment Kit & Prompt Generator', docClass: () => globalThis.CommentsDeploymentKitContent }
+        ];
 
-          this._safeAreaHandler = (e) => {
-            const left = e.detail?.left || 0;
-            if (this.rootElement) {
-              this.rootElement.style.marginLeft = `${left}px`;
-              this.rootElement.style.width = left > 0 ? `calc(100% - ${left}px)` : '100%';
-            }
+        if (typeof DocumentReader !== 'undefined') {
+          this.reader = new DocumentReader({
+            container: this.rootElement,
+            brandTitle: 'Comments System & Community Oracle',
+            brandIcon: '💬',
+            dossierId: 'Comments',
+            pages: pages,
+            itemNotes: globalThis.CadPlanItemNotes || null,
+            itemNotesClass: globalThis.CadPlanItemNotes || null,
+            editorClass: globalThis.CadPlanDocumentEditor || null
+          });
+          this.activePageId = this.reader.currentPageId || 'overview';
+          const origSwitchPage = this.reader.switchPage.bind(this.reader);
+          this.reader.switchPage = (pageId, updateUrl = true) => {
+            this.activePageId = pageId;
+            origSwitchPage(pageId, updateUrl);
+            if (this.sidePanel) this._buildSidePanelNavigation(pages);
           };
-          window.addEventListener('layout-safe-area-change', this._safeAreaHandler);
-          this.sidePanel.open();
+          await this.reader.init();
+
+          if (typeof SidePanel !== 'undefined') {
+            this.sidePanel = new SidePanel('left', 340, null);
+            this.reader.options.sidePanel = this.sidePanel;
+            this._buildSidePanelNavigation(pages);
+
+            this._safeAreaHandler = (e) => {
+              const isMobile = window.innerWidth < 860;
+              const left = isMobile ? 0 : (e.detail?.left || 0);
+              if (this.rootElement) {
+                this.rootElement.style.marginLeft = `${left}px`;
+                this.rootElement.style.width = left > 0 ? `calc(100% - ${left}px)` : '100%';
+              }
+            };
+            window.addEventListener('layout-safe-area-change', this._safeAreaHandler);
+            if (window.innerWidth >= 860) this.sidePanel.open();
+          }
+
+          const AardvarkCls = globalThis.CadPlanAardvark || globalThis.CommentsAardvark;
+          if (AardvarkCls) {
+            this.aardvark = new AardvarkCls({
+              container: this.rootElement,
+              dossierId: 'Comments',
+              itemNotes: globalThis.CadPlanItemNotes || null,
+              documentReader: this.reader
+            });
+            this.aardvark.init();
+            this.reader.aardvark = this.aardvark;
+          }
+
+          window.commentsApp = this;
+          globalThis._cadPlanInstance = this;
+        } else {
+          await this.init(this.rootElement);
+          if (typeof TestHarness !== 'undefined') {
+            const harness = new TestHarness(this);
+            harness.init();
+            window.harness = harness;
+          }
+          window.commentsApp = this;
+          globalThis._cadPlanInstance = this;
         }
 
-        // Initialize Aardvark and expose globally to satisfy DocumentReader and shortcut routers
-        const AardvarkCls = globalThis.CommentsAardvark || globalThis.CadPlanAardvark;
-        if (AardvarkCls) {
-          this.aardvark = new AardvarkCls({ container: this.rootElement, dossierId: 'Comments' });
-          this.aardvark.init();
-        }
-
-        // Maintain bidirectional handles
-        window.commentsApp = this;
-        globalThis._cadPlanInstance = this;
-      } else {
-        await this.init(this.rootElement);
-        if (typeof TestHarness !== 'undefined') {
-          const harness = new TestHarness(this);
-          harness.init();
-          window.harness = harness;
-        }
-        window.commentsApp = this;
-        globalThis._cadPlanInstance = this;
+        return this;
       }
-
-      return this;
-    }
   _buildSidePanelNavigation(pages) {
       if (!this.sidePanel) return;
 
@@ -294,66 +317,41 @@ class Comments {
   }
 
   destroy() {
-    if (this._safeAreaHandler) {
-      window.removeEventListener('layout-safe-area-change', this._safeAreaHandler);
-      this._safeAreaHandler = null;
+      if (this._resizeObserver) {
+        try { this._resizeObserver.disconnect(); } catch (e) {}
+        this._resizeObserver = null;
+      }
+      if (this._safeAreaHandler) {
+        window.removeEventListener('layout-safe-area-change', this._safeAreaHandler);
+        this._safeAreaHandler = null;
+      }
+      if (this.aardvark) {
+        this.aardvark.destroy();
+        this.aardvark = null;
+      }
+      if (this.sidePanel) {
+        this.sidePanel.destroy();
+        this.sidePanel = null;
+      }
+      if (this.reader && typeof this.reader.destroy === 'function') {
+        this.reader.destroy();
+        this.reader = null;
+      }
+      if (typeof UITools !== 'undefined' && typeof UITools.setSafeArea === 'function') {
+        UITools.setSafeArea({ left: 0, right: 0, top: 0, bottom: 0 });
+      }
+      this.rootElement = null;
     }
-    if (this.aardvark) {
-      this.aardvark.destroy();
-      this.aardvark = null;
-    }
-    if (this.sidePanel) {
-      this.sidePanel.destroy();
-      this.sidePanel = null;
-    }
-    if (this.reader && typeof this.reader.destroy === 'function') {
-      this.reader.destroy();
-      this.reader = null;
-    }
-    if (typeof UITools !== 'undefined' && typeof UITools.setSafeArea === 'function') {
-      UITools.setSafeArea({ left: 0, right: 0, top: 0, bottom: 0 });
-    }
-    this.rootElement = null;
-  }
   createPostBox(parentId, onPostCallback, onCancelCallback) {
-    const form = makeElement('form', { className: 'comment-post-box' });
+      const form = makeElement('form', { className: 'comment-post-box' });
 
-    if (this.currentUser) {
-      const header = makeElement('div', { className: 'post-box-header' });
-      form.appendChild(header);
-      this._updatePostBoxHeader(header);
-
-      const commentInput = makeElement('textarea', {
-        placeholder: 'Write a comment...',
-        required: true,
-        className: 'comment-input'
-      });
-
-      const buttonContainer = makeElement('div', { className: 'post-box-actions' });
-      const postButton = makeElement('button', { type: 'submit', className: 'post-button' }, 'Post');
-      buttonContainer.appendChild(postButton);
-
-      if (onCancelCallback) {
-        const cancelButton = makeElement('button', {
-          type: 'button',
-          className: 'cancel-button',
-          onclick: onCancelCallback
-        }, 'Cancel');
-        buttonContainer.appendChild(cancelButton);
-      }
-
-      form.append(commentInput, buttonContainer);
-
-      form.onsubmit = async (e) => {
-        e.preventDefault();
-        postButton.disabled = true;
-        postButton.textContent = 'Posting...';
-
+      const submitCommentText = async (txt, btn) => {
         const postResult = await this.serverAPI.postComment({
           parentId: parentId,
           userId: this.currentUser.id,
-          text: commentInput.value,
-          threadId: this.threadId
+          text: txt,
+          threadId: this.threadId,
+          meta: this.threadMeta || null
         });
 
         if (postResult.success) {
@@ -362,90 +360,118 @@ class Comments {
         } else {
           alert(`Error posting comment: ${postResult.error}`);
         }
-
-        postButton.disabled = false;
-        postButton.textContent = 'Post';
+        if (btn) {
+          btn.disabled = false;
+          btn.textContent = 'Post';
+        }
       };
-    } else {
-      const nameRow = makeElement('div', {
-        className: 'post-box-header',
-        style: { marginBottom: '8px' }
-      });
-      const nameInput = makeElement('input', {
-        type: 'text',
-        className: 'username-input',
-        placeholder: 'Choose display name (at least 2 letters)...',
-        required: true,
-        style: { flexGrow: '1' }
-      });
-      nameRow.appendChild(nameInput);
-      form.appendChild(nameRow);
 
-      const commentInput = makeElement('textarea', {
-        placeholder: 'Write a comment...',
-        required: true,
-        className: 'comment-input'
-      });
+      const attachMic = (ta) => {
+        if (typeof DictationWidget !== 'undefined' && typeof DictationWidget.attach === 'function') {
+          setTimeout(() => {
+            if (ta.isConnected) {
+              try { DictationWidget.attach(ta); } catch (e) {}
+            }
+          }, 30);
+        }
+      };
 
-      const buttonContainer = makeElement('div', { className: 'post-box-actions' });
-      const postButton = makeElement('button', { type: 'submit', className: 'post-button' }, 'Post');
-      buttonContainer.appendChild(postButton);
+      if (this.currentUser) {
+        const header = makeElement('div', { className: 'post-box-header' });
+        form.appendChild(header);
+        this._updatePostBoxHeader(header);
 
-      if (onCancelCallback) {
-        const cancelButton = makeElement('button', {
-          type: 'button',
-          className: 'cancel-button',
-          onclick: onCancelCallback
-        }, 'Cancel');
-        buttonContainer.appendChild(cancelButton);
+        const commentInput = makeElement('textarea', {
+          placeholder: 'Write or dictate a comment...',
+          required: true,
+          className: 'comment-input'
+        });
+        attachMic(commentInput);
+
+        const buttonContainer = makeElement('div', { className: 'post-box-actions' });
+        const postButton = makeElement('button', { type: 'submit', className: 'post-button' }, 'Post');
+        buttonContainer.appendChild(postButton);
+
+        if (onCancelCallback) {
+          const cancelButton = makeElement('button', {
+            type: 'button',
+            className: 'cancel-button',
+            onclick: onCancelCallback
+          }, 'Cancel');
+          buttonContainer.appendChild(cancelButton);
+        }
+
+        form.append(commentInput, buttonContainer);
+
+        form.onsubmit = async (e) => {
+          e.preventDefault();
+          if (!commentInput.value.trim()) return;
+          postButton.disabled = true;
+          postButton.textContent = 'Posting...';
+          await submitCommentText(commentInput.value, postButton);
+        };
+      } else {
+        const nameRow = makeElement('div', {
+          className: 'post-box-header',
+          style: { marginBottom: '8px' }
+        });
+        const nameInput = makeElement('input', {
+          type: 'text',
+          className: 'username-input',
+          placeholder: 'Choose display name (at least 2 letters)...',
+          required: true,
+          style: { flexGrow: '1' }
+        });
+        nameRow.appendChild(nameInput);
+        form.appendChild(nameRow);
+
+        const commentInput = makeElement('textarea', {
+          placeholder: 'Write or dictate a comment...',
+          required: true,
+          className: 'comment-input'
+        });
+        attachMic(commentInput);
+
+        const buttonContainer = makeElement('div', { className: 'post-box-actions' });
+        const postButton = makeElement('button', { type: 'submit', className: 'post-button' }, 'Post');
+        buttonContainer.appendChild(postButton);
+
+        if (onCancelCallback) {
+          const cancelButton = makeElement('button', {
+            type: 'button',
+            className: 'cancel-button',
+            onclick: onCancelCallback
+          }, 'Cancel');
+          buttonContainer.appendChild(cancelButton);
+        }
+
+        form.append(commentInput, buttonContainer);
+
+        form.onsubmit = async (e) => {
+          e.preventDefault();
+          const displayName = nameInput.value.trim();
+          if (!displayName || displayName.length < 2) {
+            alert('Please enter a display name with at least 2 letters.');
+            return;
+          }
+          postButton.disabled = true;
+          postButton.textContent = 'Posting...';
+
+          const userResult = await this.serverAPI.getOrCreateUser(displayName);
+          if (!userResult.success) {
+            alert(`Error creating user: ${userResult.error}`);
+            postButton.disabled = false;
+            postButton.textContent = 'Post';
+            return;
+          }
+          this.userManager.addUser(userResult.user);
+          this.setCurrentUser(userResult.user);
+          await submitCommentText(commentInput.value, postButton);
+        };
       }
 
-      form.append(commentInput, buttonContainer);
-
-      form.onsubmit = async (e) => {
-        e.preventDefault();
-        const displayName = nameInput.value.trim();
-        if (!displayName || displayName.length < 2) {
-          alert('Please enter a display name with at least 2 letters.');
-          return;
-        }
-
-        postButton.disabled = true;
-        postButton.textContent = 'Posting...';
-
-        const userResult = await this.serverAPI.getOrCreateUser(displayName);
-        if (!userResult.success) {
-          alert(`Error creating user: ${userResult.error}`);
-          postButton.disabled = false;
-          postButton.textContent = 'Post';
-          return;
-        }
-
-        this.userManager.addUser(userResult.user);
-        this.setCurrentUser(userResult.user);
-
-        const postResult = await this.serverAPI.postComment({
-          parentId: parentId,
-          userId: this.currentUser.id,
-          text: commentInput.value,
-          threadId: this.threadId
-        });
-
-        if (postResult.success) {
-          if (onPostCallback) onPostCallback();
-          this.commentView.addComment(postResult.comment, parentId);
-        } else {
-          alert(`Error posting comment: ${postResult.error}`);
-        }
-
-        postButton.disabled = false;
-        postButton.textContent = 'Post';
-      };
+      return form;
     }
-
-    return form;
-  }
-
   setCurrentUser(user) {
     const oldUser = this.currentUser;
     this.currentUser = user;
@@ -606,48 +632,75 @@ class Comments {
   }
 
   async init(targetElement, options = {}) {
-    this.container = targetElement;
-    this.threadId = options.threadId || 'main';
-    this.onUserChange = options.onUserChange || null;
+      this.container = targetElement;
+      this.threadId = typeof options === 'string' ? options : (options.threadId || 'main');
+      const opts = typeof options === 'object' && options !== null ? options : {};
+      this.onUserChange = opts.onUserChange || null;
+      this.threadMeta = opts.threadMeta || null;
+      this.inlineMode = Boolean(opts.inlineMode);
 
-    if (options.apiMode === 'live') {
-      this.apiMode = 'live';
-      this.serverAPI = new ServerAPI();
-    } else {
-      this.apiMode = 'mock';
-      this.serverAPI = new MockServerAPI();
+      const hasCloudCreds = typeof localStorage !== 'undefined' &&
+        localStorage.getItem('comments_supabase_url') &&
+        localStorage.getItem('comments_supabase_key');
+
+      if (opts.apiMode === 'live' || (opts.apiMode !== 'mock' && hasCloudCreds)) {
+        this.apiMode = 'live';
+        this.serverAPI = new ServerAPI();
+      } else {
+        this.apiMode = 'mock';
+        this.serverAPI = MockServerAPI.getSharedInstance();
+      }
+
+      if (this.threadMeta && typeof this.serverAPI.registerThreadMeta === 'function') {
+        this.serverAPI.registerThreadMeta(this.threadId, this.threadMeta);
+      }
+
+      this.container.classList.add('comments-active');
+      this.styles.applyAllStyles();
+
+      const defaults = CommentStyles.defaultSettings;
+      const viewOptions = { ...defaults, ...opts };
+      viewOptions.app = this;
+
+      this.appContainer = makeElement('div', {
+        className: `comments-app-container ${this.inlineMode ? 'comments-inline-mode' : ''}`
+      });
+
+      if (opts.showTitle !== false && !this.inlineMode) {
+        const title = makeElement('h1', { className: 'app-title' }, 'Comments & Community Thread');
+        this.appContainer.appendChild(title);
+      }
+
+      const toolbarEl = this.toolbar.render();
+      this.appContainer.appendChild(toolbarEl);
+
+      this.topLevelPostBoxContainer = makeElement('div', { className: 'top-level-post-container' });
+      this._showTopLevelPostButton();
+
+      const commentViewContainer = makeElement('div', { className: 'comment-view-container' });
+      this.appContainer.append(this.topLevelPostBoxContainer, commentViewContainer);
+      this.container.appendChild(this.appContainer);
+
+      this.commentView = new CommentThreadView(commentViewContainer, viewOptions);
+      this.commentView.setApp(this);
+
+      await this.loadInitialData();
+
+      if (opts.startComposing) {
+        this._showTopLevelPostBox();
+      }
+
+      if (typeof ResizeObserver !== 'undefined') {
+        this._resizeObserver = new ResizeObserver(() => {
+          if (this.commentView && this.container.isConnected) {
+            requestAnimationFrame(() => {
+              try { this.commentView.refreshLayout(); } catch (e) {}
+            });
+          }
+        });
+        this._resizeObserver.observe(commentViewContainer);
+      }
     }
-
-    this.container.classList.add('comments-active');
-    this.styles.applyAllStyles();
-
-    const defaults = CommentStyles.defaultSettings;
-    const viewOptions = { ...defaults, ...options };
-    viewOptions.app = this;
-
-    this.appContainer = makeElement('div', { className: 'comments-app-container' });
-
-    if (options.showTitle !== false) {
-      const title = makeElement('h1', { className: 'app-title' }, 'Comments & Community Thread');
-      this.appContainer.appendChild(title);
-    }
-
-    const toolbarEl = this.toolbar.render();
-    this.appContainer.appendChild(toolbarEl);
-
-    this.topLevelPostBoxContainer = makeElement('div', { className: 'top-level-post-container' });
-    this._showTopLevelPostButton();
-
-    const commentViewContainer = makeElement('div', { className: 'comment-view-container' });
-    this.appContainer.append(this.topLevelPostBoxContainer, commentViewContainer);
-    this.container.appendChild(this.appContainer);
-
-    this.commentView = new CommentThreadView(commentViewContainer, viewOptions);
-    this.commentView.setApp(this);
-
-    await this.loadInitialData();
-  }
-
   showAuthDialog() {
     if (typeof CommunityOracle !== 'undefined') {
       const content = makeElement('div', { style: { display: 'flex', flexDirection: 'column', gap: '10px' } });

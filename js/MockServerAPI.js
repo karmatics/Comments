@@ -65,126 +65,136 @@ class MockServerAPI {
     this.initialized = this._seedInitialData();
   }
 
-  _simulateNetworkDelay(resolveValue, delay = 300) {
-    return new Promise((resolve) => {
-      setTimeout(() => resolve(resolveValue), Math.random() * delay + 50);
-    });
-  }
-
-  async _seedInitialData() {
-    this.db = { users: [], threads: {} };
-    this.currentUser = null;
-
-    // 1. Sync Community identities from CommunityOracle
-    if (typeof CommunityOracle !== 'undefined') {
-      const profiles = CommunityOracle.getAllProfiles();
-      this.db.users = profiles.map(p => ({
-        id: p.id,
-        displayName: p.name,
-        normalizedName: p.name.toLowerCase().replace(/[^a-z0-9]/g, ''),
-        suffix: p.tag,
-        reputation: p.reputation,
-        badges: p.badges || []
-      }));
-    } else {
-      this.db.users = [
-        { id: 'u_rob', displayName: 'Rob Brown', suffix: 1001, reputation: 0.98, badges: ['Architect', 'Verified'] },
-        { id: 'u_sarah', displayName: 'Sarah', suffix: 1002, reputation: 0.88, badges: ['Top Reviewer'] },
-        { id: 'u_dave1', displayName: 'Dave', suffix: 1042, reputation: 0.72, badges: ['Contributor'] },
-        { id: 'u_dave2', displayName: 'Dave', suffix: 1005, reputation: 0.65, badges: ['Active'] },
-        { id: 'u_alex', displayName: 'Alex', suffix: 1088, reputation: 0.45, badges: ['Probationary'] }
-      ];
+  _simulateNetworkDelay(resolveValue, delay = 0) {
+      if (!delay || delay <= 0) {
+        return Promise.resolve(resolveValue);
+      }
+      return new Promise((resolve) => {
+        setTimeout(() => resolve(resolveValue), delay);
+      });
     }
 
-    const now = Date.now();
+  async _seedInitialData() {
+      this.db = { users: [], threads: {}, threadMeta: {} };
+      this.currentUser = null;
 
-    // 2. Built-in seed threads (guaranteed display without remote file fetches)
-    this.db.threads['main'] = [
-      {
-        id: 'c_seed_1',
-        userId: 'u_rob',
-        text: 'Welcome to the unified Comments system. Identity and web-of-trust reputation are now governed directly by CommunityOracle.',
-        timestamp: new Date(now - 7200000).toISOString(),
-        prominence: 98,
-        score: 28,
-        children: [
+      if (typeof CommunityOracle !== 'undefined') {
+        const profiles = CommunityOracle.getAllProfiles();
+        this.db.users = profiles.map(p => ({
+          id: p.id,
+          displayName: p.name,
+          normalizedName: p.name.toLowerCase().replace(/[^a-z0-9]/g, ''),
+          suffix: p.tag,
+          reputation: p.reputation,
+          badges: p.badges || []
+        }));
+      } else {
+        this.db.users = [
+          { id: 'u_rob', displayName: 'Rob Brown', suffix: 1001, reputation: 0.98, badges: ['Architect', 'Verified'] },
+          { id: 'u_sarah', displayName: 'Sarah', suffix: 1002, reputation: 0.88, badges: ['Top Reviewer'] },
+          { id: 'u_dave1', displayName: 'Dave', suffix: 1042, reputation: 0.72, badges: ['Contributor'] },
+          { id: 'u_dave2', displayName: 'Dave', suffix: 1005, reputation: 0.65, badges: ['Active'] },
+          { id: 'u_alex', displayName: 'Alex', suffix: 1088, reputation: 0.45, badges: ['Probationary'] }
+        ];
+      }
+
+      let loadedFromStorage = false;
+      if (typeof localStorage !== 'undefined') {
+        try {
+          const raw = localStorage.getItem('comments_local_db_v1');
+          if (raw) {
+            const parsed = JSON.parse(raw);
+            if (parsed && typeof parsed === 'object') {
+              if (Array.isArray(parsed.users) && parsed.users.length > 0) {
+                const knownIds = new Set(this.db.users.map(u => u.id));
+                parsed.users.forEach(u => { if (!knownIds.has(u.id)) this.db.users.push(u); });
+              }
+              this.db.threads = parsed.threads || {};
+              this.db.threadMeta = parsed.threadMeta || {};
+              if (parsed.currentUserId) {
+                this.currentUser = this.db.users.find(u => u.id === parsed.currentUserId) || this.db.users[0];
+              }
+              loadedFromStorage = true;
+            }
+          }
+        } catch (e) {}
+      }
+
+      const now = Date.now();
+      if (!this.db.threads['main']) {
+        this.db.threads['main'] = [
           {
-            id: 'c_seed_2',
-            userId: 'u_sarah',
-            text: 'Notice that upvotes are weighted by reputation weight. A vote from an Architect carries more prominence than unverified accounts.',
-            timestamp: new Date(now - 5400000).toISOString(),
-            prominence: 88,
-            score: 14,
-            children: []
-          },
-          {
-            id: 'c_seed_3',
-            userId: 'u_dave1',
-            text: 'And our discriminator tags (#1042 vs #1005) prevent identity collision when multiple Daves participate in the same conversation.',
-            timestamp: new Date(now - 3600000).toISOString(),
-            prominence: 72,
-            score: 8,
+            id: 'c_seed_1',
+            userId: 'u_rob',
+            text: 'Welcome to the unified Comments system. Identity and web-of-trust reputation are now governed directly by CommunityOracle.',
+            timestamp: new Date(now - 7200000).toISOString(),
+            prominence: 98,
+            score: 28,
             children: [
               {
-                id: 'c_seed_4',
-                userId: 'u_dave2',
-                text: 'Exactly! Dave #1005 replying right here to Dave #1042.',
-                timestamp: new Date(now - 1800000).toISOString(),
-                prominence: 65,
-                score: 5,
+                id: 'c_seed_2',
+                userId: 'u_sarah',
+                text: 'Notice that upvotes are weighted by reputation weight. A vote from an Architect carries more prominence than unverified accounts.',
+                timestamp: new Date(now - 5400000).toISOString(),
+                prominence: 88,
+                score: 14,
                 children: []
               }
             ]
           }
-        ]
-      },
-      {
-        id: 'c_seed_5',
-        userId: 'u_alex',
-        text: 'Probationary comments start slightly subdued in opacity until reviewed or affirmed by reputable peers.',
-        timestamp: new Date(now - 900000).toISOString(),
-        prominence: 45,
-        score: 1,
-        children: []
+        ];
       }
-    ];
 
-    this.db.threads['design_critique'] = [
-      {
-        id: 'c_dc_1',
-        userId: 'u_sarah',
-        text: 'The layout of these threaded nodes makes multi-tier nesting easy to follow without losing visual hierarchy.',
-        timestamp: new Date(now - 4200000).toISOString(),
-        prominence: 90,
-        score: 12,
-        children: [
-          {
-            id: 'c_dc_2',
-            userId: 'u_dave1',
-            text: 'Notice my discriminator #1042 is highlighted because another Dave is in the system.',
-            timestamp: new Date(now - 2800000).toISOString(),
-            prominence: 75,
-            score: 6,
-            children: []
-          }
-        ]
+      // One-time seamless migration of active legacy notes into real Comment threads
+      if (typeof localStorage !== 'undefined' && !localStorage.getItem('comments_migrated_legacy_notes_v1')) {
+        try {
+          const rawCad = localStorage.getItem('cadplan_item_notes_v1');
+          const rawCmt = localStorage.getItem('comments_item_notes_v1');
+          const combined = Object.assign({}, rawCad ? JSON.parse(rawCad) : {}, rawCmt ? JSON.parse(rawCmt) : {});
+          Object.values(combined).forEach(arr => {
+            if (!Array.isArray(arr)) return;
+            arr.forEach(n => {
+              if (!n || n.status === 'resolved' || !n.text) return;
+              const dId = n.dossierId || 'Document';
+              const pId = n.pageId || 'overview';
+              const bId = n.blockId || 'block';
+              const tId = `doc_${dId}_${pId}_${bId}`.replace(/[^a-zA-Z0-9_-]/g, '_');
+              this.db.threads[tId] = this.db.threads[tId] || [];
+              if (!this.db.threads[tId].some(c => c.id === n.id)) {
+                this.db.threads[tId].push({
+                  id: n.id,
+                  userId: 'u_rob',
+                  text: n.text,
+                  timestamp: new Date(n.timestamp || now).toISOString(),
+                  prominence: 95,
+                  children: []
+                });
+              }
+              this.db.threadMeta[tId] = this.db.threadMeta[tId] || {
+                threadId: tId,
+                dossierId: dId,
+                pageId: pId,
+                blockId: bId,
+                enclosingBlockId: n.enclosingBlockId || null,
+                blockPreview: n.blockPreview || '',
+                xpath: n.xpath || null,
+                tagName: n.tagName || null,
+                status: 'active',
+                updatedAt: n.timestamp || now
+              };
+            });
+          });
+          localStorage.setItem('comments_migrated_legacy_notes_v1', 'true');
+        } catch (e) {}
       }
-    ];
 
-    this.db.threads['quick_feedback'] = [
-      {
-        id: 'c_qf_1',
-        userId: 'u_rob',
-        text: 'Paragraph-anchored in-situ comments tether directly to the active document section.',
-        timestamp: new Date(now - 1500000).toISOString(),
-        prominence: 95,
-        score: 19,
-        children: []
+      if (!this.currentUser) {
+        this.currentUser = this.db.users[0] || { id: 'u_rob', displayName: 'Rob Brown', suffix: 1001, reputation: 0.98 };
       }
-    ];
-
-    this.currentUser = this.db.users[0];
-  }
+      if (!loadedFromStorage) {
+        this._persistDb();
+      }
+    }
   async getThreadData(threadId = 'main') {
     await this.initialized;
 
@@ -218,55 +228,65 @@ class MockServerAPI {
     }
   }
 
-  async postComment({ parentId, userId, text, threadId = 'main' }) {
-    await this.initialized;
-    if (!userId || !text) {
-      return this._simulateNetworkDelay({
-        success: false,
-        error: 'User and text are required.',
-      });
-    }
-
-    if (!this.db.threads[threadId]) {
-      this.db.threads[threadId] = [];
-    }
-
-    const newComment = {
-      id: `comment-${Date.now()}-${Math.random()}`,
-      userId: userId,
-      text: text,
-      timestamp: new Date().toISOString(),
-      children: [],
-    };
-
-    if (parentId) {
-      const findParent = (nodes) => {
-        for (const node of nodes) {
-          if (node.id === parentId) return node;
-          const found = findParent(node.children || []);
-          if (found) return found;
-        }
-        return null;
-      };
-      // Search in the specific thread
-      const parent = findParent(this.db.threads[threadId]);
-      if (parent) {
-        parent.children.push(newComment);
-      } else {
+  async postComment({ parentId, userId, text, threadId = 'main', meta = null }) {
+      await this.initialized;
+      if (!userId || !text) {
         return this._simulateNetworkDelay({
           success: false,
-          error: 'Parent comment not found.',
+          error: 'User and text are required.'
         });
       }
-    } else {
-      this.db.threads[threadId].push(newComment);
-    }
-    return this._simulateNetworkDelay({
-      success: true,
-      comment: JSON.parse(JSON.stringify(newComment)),
-    });
-  }
 
+      if (!this.db.threads[threadId]) {
+        this.db.threads[threadId] = [];
+      }
+
+      const newComment = {
+        id: `comment-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+        userId: userId,
+        text: text,
+        timestamp: new Date().toISOString(),
+        prominence: 85,
+        children: []
+      };
+
+      if (parentId) {
+        const findParent = (nodes) => {
+          for (const node of nodes) {
+            if (node.id === parentId) return node;
+            const found = findParent(node.children || []);
+            if (found) return found;
+          }
+          return null;
+        };
+        const parent = findParent(this.db.threads[threadId]);
+        if (parent) {
+          parent.children.push(newComment);
+        } else {
+          return this._simulateNetworkDelay({
+            success: false,
+            error: 'Parent comment not found.'
+          });
+        }
+      } else {
+        this.db.threads[threadId].push(newComment);
+      }
+
+      const prevMeta = this.db.threadMeta[threadId] || {};
+      this.db.threadMeta[threadId] = {
+        ...prevMeta,
+        ...(meta || {}),
+        threadId,
+        status: 'active',
+        updatedAt: Date.now()
+      };
+
+      this._persistDb();
+      return this._simulateNetworkDelay({
+        success: true,
+        comment: JSON.parse(JSON.stringify(newComment))
+      });
+    }
   async rebuildAndSeed() {
     this.initialized = this._seedInitialData();
     await this.initialized;
@@ -410,6 +430,171 @@ class MockServerAPI {
     });
   }
 
+  static getSharedInstance() {
+      if (!globalThis._sharedMockServerAPI) {
+        globalThis._sharedMockServerAPI = new MockServerAPI();
+      }
+      return globalThis._sharedMockServerAPI;
+    }
+
+  static subscribe(fn) {
+      if (!MockServerAPI._subscribers) MockServerAPI._subscribers = new Set();
+      MockServerAPI._subscribers.add(fn);
+      return () => MockServerAPI._subscribers.delete(fn);
+    }
+
+  static _notifySubscribers(detail = {}) {
+      if (!MockServerAPI._subscribers) return;
+      MockServerAPI._subscribers.forEach(fn => {
+        try { fn(detail); } catch (e) {}
+      });
+    }
+
+  _persistDb() {
+      if (typeof localStorage === 'undefined') return;
+      try {
+        const payload = {
+          users: this.db.users || [],
+          threads: this.db.threads || {},
+          threadMeta: this.db.threadMeta || {},
+          currentUserId: this.currentUser?.id || null
+        };
+        localStorage.setItem('comments_local_db_v1', JSON.stringify(payload));
+      } catch (e) {}
+      MockServerAPI._notifySubscribers({ source: 'mock-db' });
+    }
+
+  async editComment(commentId, userId, newText, threadId = 'main') {
+      await this.initialized;
+      const list = this.db.threads[threadId] || [];
+      const findNode = (nodes) => {
+        for (const n of nodes) {
+          if (n.id === commentId) return n;
+          const f = findNode(n.children || []);
+          if (f) return f;
+        }
+        return null;
+      };
+      const target = findNode(list);
+      if (!target) return { success: false, error: 'Comment not found.' };
+      if (userId && target.userId !== userId) return { success: false, error: 'You can only edit your own comments.' };
+      target.text = newText;
+      target.editedAt = new Date().toISOString();
+      if (this.db.threadMeta[threadId]) {
+        this.db.threadMeta[threadId].updatedAt = Date.now();
+      }
+      this._persistDb();
+      return { success: true, comment: JSON.parse(JSON.stringify(target)) };
+    }
+
+  async deleteComment(commentId, userId, threadId = 'main') {
+      await this.initialized;
+      const list = this.db.threads[threadId] || [];
+      const removeFrom = (nodes) => {
+        for (let i = 0; i < nodes.length; i++) {
+          const n = nodes[i];
+          if (n.id === commentId) {
+            if (userId && n.userId !== userId) return { ok: false, error: 'You can only delete your own comments.' };
+            if (n.children && n.children.length > 0) {
+              n.isDeleted = true;
+              n.text = '[message deleted]';
+            } else {
+              nodes.splice(i, 1);
+            }
+            return { ok: true };
+          }
+          if (n.children && n.children.length > 0) {
+            const res = removeFrom(n.children);
+            if (res) return res;
+          }
+        }
+        return null;
+      };
+      const res = removeFrom(list);
+      if (!res) return { success: false, error: 'Comment not found.' };
+      if (!res.ok) return { success: false, error: res.error };
+
+      if (list.length === 0 && this.db.threadMeta[threadId]) {
+        delete this.db.threadMeta[threadId];
+      }
+      this._persistDb();
+      return { success: true };
+    }
+
+  async setThreadStatus(threadId, status = 'resolved') {
+      await this.initialized;
+      this.db.threadMeta[threadId] = this.db.threadMeta[threadId] || { threadId };
+      this.db.threadMeta[threadId].status = status;
+      this.db.threadMeta[threadId].updatedAt = Date.now();
+      this._persistDb();
+      return { success: true, status };
+    }
+
+  async registerThreadMeta(threadId, meta = {}) {
+      await this.initialized;
+      if (!threadId) return;
+      this.db.threadMeta[threadId] = {
+        ...(this.db.threadMeta[threadId] || {}),
+        ...meta,
+        threadId
+      };
+    }
+
+  async getAllThreadsSummary(filterDossier = null) {
+      await this.initialized;
+      const countTree = (nodes) => {
+        let c = 0;
+        (nodes || []).forEach(n => {
+          if (!n.isDeleted) c++;
+          c += countTree(n.children || []);
+        });
+        return c;
+      };
+      const flattenTree = (nodes, depth = 0, out = []) => {
+        (nodes || []).forEach(n => {
+          if (!n.isDeleted) {
+            const u = this.db.users.find(x => x.id === n.userId);
+            out.push({
+              id: n.id,
+              userId: n.userId,
+              authorName: u?.displayName || 'Rob Brown',
+              text: n.text,
+              timestamp: n.timestamp,
+              depth
+            });
+          }
+          flattenTree(n.children || [], depth + 1, out);
+        });
+        return out;
+      };
+
+      const summaries = [];
+      for (const [tId, nodes] of Object.entries(this.db.threads || {})) {
+        const count = countTree(nodes);
+        if (count === 0) continue;
+        const meta = this.db.threadMeta[tId] || {};
+        if (!meta.dossierId && !tId.startsWith('doc_')) continue;
+        if (filterDossier && meta.dossierId && meta.dossierId !== filterDossier) continue;
+
+        const flat = flattenTree(nodes);
+        summaries.push({
+          threadId: tId,
+          dossierId: meta.dossierId || 'Comments',
+          pageId: meta.pageId || 'overview',
+          blockId: meta.blockId || tId,
+          enclosingBlockId: meta.enclosingBlockId || null,
+          blockPreview: meta.blockPreview || '',
+          xpath: meta.xpath || null,
+          tagName: meta.tagName || null,
+          status: meta.status || 'active',
+          updatedAt: meta.updatedAt || Date.now(),
+          commentCount: count,
+          comments: flat
+        });
+      }
+
+      return summaries.sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
+    }
 }
 
 

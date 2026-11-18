@@ -1,15 +1,39 @@
 
 class CommentThreadView {
-  _createBaseStructure() {
-    this.treeElement = makeElement('div', { className: 'comment-thread' });
-    this.container.appendChild(this.treeElement);
-    this.svgLayer = makeElement('svg:svg', {
-      className: 'comment-thread-svg-layer',
-    });
-    // Prepend svg layer so comments are on top
-    this.treeElement.insertBefore(this.svgLayer, this.treeElement.firstChild);
-  }
 
+  _createBaseStructure() {
+      this.treeElement = makeElement('div', { className: 'comment-thread' });
+      this.container.appendChild(this.treeElement);
+      this.svgLayer = makeElement('svg:svg', {
+        className: 'comment-thread-svg-layer',
+      });
+      // Prepend svg layer so comments are on top
+      this.treeElement.insertBefore(this.svgLayer, this.treeElement.firstChild);
+
+      if (typeof ResizeObserver !== 'undefined' && !this._resizeObserver) {
+        this._lastContainerWidth = this.container.clientWidth || 0;
+        this._resizeObserver = new ResizeObserver(() => {
+          if (!this.container || !this.container.isConnected) {
+            this._resizeObserver.disconnect();
+            this._resizeObserver = null;
+            return;
+          }
+          const w = this.container.clientWidth || 0;
+          if (w > 0 && Math.abs(w - this._lastContainerWidth) > 2) {
+            this._lastContainerWidth = w;
+            if (this.nodesMap.size > 0) {
+              if (this._resizeRaf) cancelAnimationFrame(this._resizeRaf);
+              this._resizeRaf = requestAnimationFrame(() => {
+                this.currentLayout = this.calculateLayout();
+                this._renderNodesFromLayout(this.currentLayout, true);
+                this._drawLinesInternal();
+              });
+            }
+          }
+        });
+        this._resizeObserver.observe(this.container);
+      }
+    }
   setData(commentDataArray) {
     this.clear();
     this.rootNodes = commentDataArray.map((data) => {

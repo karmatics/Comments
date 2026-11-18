@@ -1,6 +1,6 @@
 {
   "name": "Comments",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "description": "Federated Comments Engine & Living Documentation",
   "type": "luno-web-app",
   "mainClass": "Comments",
@@ -21,6 +21,7 @@
     "js/UserAccountDialog.js",
     "js/MockServerAPI.js",
     "js/ServerAPI.js",
+    "js/CloudDatabaseDialog.js",
     "js/HarnessSettingsManager.js",
     "js/TestHarness.js",
     "js/CommentsOverviewContent.js",
@@ -36,11 +37,7 @@
     "js/CommentsStylingLabComponent.js",
     "js/CommentsAiDictationSimulatorComponent.js",
     "js/CommentsPromptGeneratorComponent.js",
-    "js/CommentsItemNotes.js",
     "js/CommentsNotesManager.js",
-    "js/CommentsDocumentEditor.js",
-    "js/CommentsDataRegistry.js",
-    "js/CommentsAardvark.js",
     "js/Comments.js"
   ],
   "library": [
@@ -50,30 +47,15 @@
     "DictationWidget.js",
     "SliderControl.js",
     "SidePanel.js",
-    "CommunityOracle.js"
+    "CommunityOracle.js",
+    "SupabaseCommentsAdapter.js",
+    "CadPlanDataRegistry.js",
+    "CadPlanItemNotes.js",
+    "CadPlanDocumentEditor.js",
+    "CadPlanAardvark.js",
+    "PartialDocumentEngine.js"
   ],
   "styles": [
     "css/comments.css"
-  ],
-  "processedCountSinceCheckpoint": 0,
-  "changedMethods": {
-    "Luno/app/OutboxQueue.js": "2026-10-28T00:31:35.304Z",
-    "Library/SupabaseCommentsAdapter.js": "2026-10-28T00:31:35.304Z",
-    "HomeSetup/js/CadPlanAardvark.js": "2026-10-28T00:31:35.304Z",
-    "Opus/js/OpusGrandStrategyContent.js": "2026-10-28T00:31:35.304Z",
-    "Opus/content/strategy.html": "2026-10-28T00:31:35.304Z",
-    "Opus/luno.json": "2026-10-28T00:31:35.304Z",
-    "Library/DictationWidget.js": "2026-10-28T23:53:12.558Z",
-    "js/CommentsAiModerationContent.js": "2026-10-28T23:53:12.558Z",
-    "EconomicsOfAutomation/luno.json": "2026-10-28T23:53:12.558Z",
-    "EconomicsOfAutomation/js/EconomicsOfAutomation.js": "2026-10-28T23:53:12.558Z",
-    "EconomicsOfAutomation/js/ArticleContent.js": "2026-10-28T23:53:12.558Z",
-    "EconomicsOfAutomation/js/ColonyContent.js": "2026-10-28T23:53:12.558Z",
-    "EconomicsOfAutomation/js/EarthContent.js": "2026-10-28T23:53:12.558Z",
-    "EconomicsOfAutomation/js/DoomerContent.js": "2026-10-28T23:53:12.558Z",
-    "EconomicsOfAutomation/js/ParadigmsContent.js": "2026-10-28T23:53:12.558Z",
-    "EconomicsOfAutomation/js/ObjectionsContent.js": "2026-10-28T23:53:12.558Z"
-  },
-  "lastCheckpointTime": "2026-11-08T03:37:10.834Z",
-  "pendingCheckpointDescription": "Clean working tree"
+  ]
 }
