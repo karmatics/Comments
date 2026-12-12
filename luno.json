@@ -53,7 +53,12 @@
     "CadPlanItemNotes.js",
     "CadPlanDocumentEditor.js",
     "CadPlanAardvark.js",
-    "PartialDocumentEngine.js"
+    "PartialDocumentEngine.js",
+    "DictationLattice.js",
+    "DictationPolicy.js",
+    "DictationEngineAdapter.js",
+    "LatticeSurface.js",
+    "DictationComposer.js"
   ],
   "styles": [
     "css/comments.css"

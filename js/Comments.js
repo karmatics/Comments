@@ -342,136 +342,159 @@ class Comments {
       }
       this.rootElement = null;
     }
+
   createPostBox(parentId, onPostCallback, onCancelCallback) {
-      const form = makeElement('form', { className: 'comment-post-box' });
+        const form = makeElement('form', { className: 'comment-post-box' });
+        let composer = null;
+        let commentInput = null;
 
-      const submitCommentText = async (txt, btn) => {
-        const postResult = await this.serverAPI.postComment({
-          parentId: parentId,
-          userId: this.currentUser.id,
-          text: txt,
-          threadId: this.threadId,
-          meta: this.threadMeta || null
-        });
+        const cleanupInput = () => {
+          if (composer && typeof composer.destroy === 'function') {
+            try { composer.destroy(); } catch (e) {}
+            composer = null;
+          }
+        };
 
-        if (postResult.success) {
-          if (onPostCallback) onPostCallback();
-          this.commentView.addComment(postResult.comment, parentId);
+        const submitCommentText = async (txt, btn) => {
+          const postResult = await this.serverAPI.postComment({
+            parentId: parentId,
+            userId: this.currentUser.id,
+            text: txt,
+            threadId: this.threadId,
+            meta: this.threadMeta || null
+          });
+
+          if (postResult.success) {
+            cleanupInput();
+            if (onPostCallback) onPostCallback();
+            this.commentView.addComment(postResult.comment, parentId);
+          } else {
+            alert(`Error posting comment: ${postResult.error}`);
+          }
+          if (btn) {
+            btn.disabled = false;
+            btn.textContent = 'Post';
+          }
+        };
+
+        const createComposerOrTextarea = (postBtn) => {
+          if (typeof DictationComposer !== 'undefined') {
+            composer = new DictationComposer({
+              compact: true,
+              minHeight: '92px',
+              maxHeight: '240px',
+              placeholder: 'Write or dictate a comment... (hover any word & say "edit ... done")',
+              onSubmit: () => postBtn.click()
+            });
+            return composer.getElement();
+          }
+          commentInput = makeElement('textarea', {
+            placeholder: 'Write or dictate a comment...',
+            required: true,
+            className: 'comment-input'
+          });
+          if (typeof DictationWidget !== 'undefined' && typeof DictationWidget.attach === 'function') {
+            setTimeout(() => {
+              if (commentInput.isConnected) {
+                try { DictationWidget.attach(commentInput); } catch (e) {}
+              }
+            }, 30);
+          }
+          return commentInput;
+        };
+
+        const getComposerText = () => {
+          if (composer) return composer.getText();
+          return commentInput ? commentInput.value : '';
+        };
+
+        if (this.currentUser) {
+          const header = makeElement('div', { className: 'post-box-header' });
+          form.appendChild(header);
+          this._updatePostBoxHeader(header);
+
+          const buttonContainer = makeElement('div', { className: 'post-box-actions' });
+          const postButton = makeElement('button', { type: 'submit', className: 'post-button' }, 'Post');
+          buttonContainer.appendChild(postButton);
+
+          if (onCancelCallback) {
+            const cancelButton = makeElement('button', {
+              type: 'button',
+              className: 'cancel-button',
+              onclick: () => { cleanupInput(); onCancelCallback(); }
+            }, 'Cancel');
+            buttonContainer.appendChild(cancelButton);
+          }
+
+          const inputNode = createComposerOrTextarea(postButton);
+          form.append(inputNode, buttonContainer);
+
+          form.onsubmit = async (e) => {
+            e.preventDefault();
+            const txt = getComposerText();
+            if (!txt.trim()) return;
+            postButton.disabled = true;
+            postButton.textContent = 'Posting...';
+            await submitCommentText(txt, postButton);
+          };
         } else {
-          alert(`Error posting comment: ${postResult.error}`);
-        }
-        if (btn) {
-          btn.disabled = false;
-          btn.textContent = 'Post';
-        }
-      };
+          const nameRow = makeElement('div', {
+            className: 'post-box-header',
+            style: { marginBottom: '8px' }
+          });
+          const nameInput = makeElement('input', {
+            type: 'text',
+            className: 'username-input',
+            placeholder: 'Choose display name (at least 2 letters)...',
+            required: true,
+            style: { flexGrow: '1' }
+          });
+          nameRow.appendChild(nameInput);
+          form.appendChild(nameRow);
 
-      const attachMic = (ta) => {
-        if (typeof DictationWidget !== 'undefined' && typeof DictationWidget.attach === 'function') {
-          setTimeout(() => {
-            if (ta.isConnected) {
-              try { DictationWidget.attach(ta); } catch (e) {}
+          const buttonContainer = makeElement('div', { className: 'post-box-actions' });
+          const postButton = makeElement('button', { type: 'submit', className: 'post-button' }, 'Post');
+          buttonContainer.appendChild(postButton);
+
+          if (onCancelCallback) {
+            const cancelButton = makeElement('button', {
+              type: 'button',
+              className: 'cancel-button',
+              onclick: () => { cleanupInput(); onCancelCallback(); }
+            }, 'Cancel');
+            buttonContainer.appendChild(cancelButton);
+          }
+
+          const inputNode = createComposerOrTextarea(postButton);
+          form.append(inputNode, buttonContainer);
+
+          form.onsubmit = async (e) => {
+            e.preventDefault();
+            const displayName = nameInput.value.trim();
+            if (!displayName || displayName.length < 2) {
+              alert('Please enter a display name with at least 2 letters.');
+              return;
             }
-          }, 30);
-        }
-      };
+            const txt = getComposerText();
+            if (!txt.trim()) return;
+            postButton.disabled = true;
+            postButton.textContent = 'Posting...';
 
-      if (this.currentUser) {
-        const header = makeElement('div', { className: 'post-box-header' });
-        form.appendChild(header);
-        this._updatePostBoxHeader(header);
-
-        const commentInput = makeElement('textarea', {
-          placeholder: 'Write or dictate a comment...',
-          required: true,
-          className: 'comment-input'
-        });
-        attachMic(commentInput);
-
-        const buttonContainer = makeElement('div', { className: 'post-box-actions' });
-        const postButton = makeElement('button', { type: 'submit', className: 'post-button' }, 'Post');
-        buttonContainer.appendChild(postButton);
-
-        if (onCancelCallback) {
-          const cancelButton = makeElement('button', {
-            type: 'button',
-            className: 'cancel-button',
-            onclick: onCancelCallback
-          }, 'Cancel');
-          buttonContainer.appendChild(cancelButton);
+            const userResult = await this.serverAPI.getOrCreateUser(displayName);
+            if (!userResult.success) {
+              alert(`Error creating user: ${userResult.error}`);
+              postButton.disabled = false;
+              postButton.textContent = 'Post';
+              return;
+            }
+            this.userManager.addUser(userResult.user);
+            this.setCurrentUser(userResult.user);
+            await submitCommentText(txt, postButton);
+          };
         }
 
-        form.append(commentInput, buttonContainer);
-
-        form.onsubmit = async (e) => {
-          e.preventDefault();
-          if (!commentInput.value.trim()) return;
-          postButton.disabled = true;
-          postButton.textContent = 'Posting...';
-          await submitCommentText(commentInput.value, postButton);
-        };
-      } else {
-        const nameRow = makeElement('div', {
-          className: 'post-box-header',
-          style: { marginBottom: '8px' }
-        });
-        const nameInput = makeElement('input', {
-          type: 'text',
-          className: 'username-input',
-          placeholder: 'Choose display name (at least 2 letters)...',
-          required: true,
-          style: { flexGrow: '1' }
-        });
-        nameRow.appendChild(nameInput);
-        form.appendChild(nameRow);
-
-        const commentInput = makeElement('textarea', {
-          placeholder: 'Write or dictate a comment...',
-          required: true,
-          className: 'comment-input'
-        });
-        attachMic(commentInput);
-
-        const buttonContainer = makeElement('div', { className: 'post-box-actions' });
-        const postButton = makeElement('button', { type: 'submit', className: 'post-button' }, 'Post');
-        buttonContainer.appendChild(postButton);
-
-        if (onCancelCallback) {
-          const cancelButton = makeElement('button', {
-            type: 'button',
-            className: 'cancel-button',
-            onclick: onCancelCallback
-          }, 'Cancel');
-          buttonContainer.appendChild(cancelButton);
-        }
-
-        form.append(commentInput, buttonContainer);
-
-        form.onsubmit = async (e) => {
-          e.preventDefault();
-          const displayName = nameInput.value.trim();
-          if (!displayName || displayName.length < 2) {
-            alert('Please enter a display name with at least 2 letters.');
-            return;
-          }
-          postButton.disabled = true;
-          postButton.textContent = 'Posting...';
-
-          const userResult = await this.serverAPI.getOrCreateUser(displayName);
-          if (!userResult.success) {
-            alert(`Error creating user: ${userResult.error}`);
-            postButton.disabled = false;
-            postButton.textContent = 'Post';
-            return;
-          }
-          this.userManager.addUser(userResult.user);
-          this.setCurrentUser(userResult.user);
-          await submitCommentText(commentInput.value, postButton);
-        };
+        return form;
       }
-
-      return form;
-    }
   setCurrentUser(user) {
     const oldUser = this.currentUser;
     this.currentUser = user;
